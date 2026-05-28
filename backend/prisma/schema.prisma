@@ -1,0 +1,81 @@
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id                      Int                    @id @default(autoincrement())
+  nickname                String                 @unique
+  email                   String                 @unique
+  password_hash           String
+  role                    String                 @default("user") // 'user', 'organizer', 'admin'
+  created_at              DateTime               @default(now())
+  tournaments             Tournament[]           @relation("TournamentCreator")
+  tournament_participants TournamentParticipant[]
+  matches_p1              Match[]                @relation("Player1")
+  matches_p2              Match[]                @relation("Player2")
+  matches_winner          Match[]                @relation("Winner")
+
+  @@map("users")
+}
+
+model Tournament {
+  id                      Int                    @id @default(autoincrement())
+  name                    String
+  game                    String
+  description             String?                @db.Text
+  max_players             Int
+  status                  String                 @default("open") // 'open', 'active', 'completed'
+  date                    DateTime
+  created_by              Int
+  created_at              DateTime               @default(now())
+  creator                 User                   @relation("TournamentCreator", fields: [created_by], references: [id], onDelete: Cascade)
+  tournament_participants TournamentParticipant[]
+  matches                 Match[]
+  brackets                Bracket[]
+
+  @@map("tournaments")
+}
+
+model TournamentParticipant {
+  id            Int        @id @default(autoincrement())
+  tournament_id Int
+  user_id       Int
+  joined_at     DateTime   @default(now())
+  tournament    Tournament @relation(fields: [tournament_id], references: [id], onDelete: Cascade)
+  user          User       @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([tournament_id, user_id], name: "unique_participant")
+  @@map("tournament_participants")
+}
+
+model Match {
+  id            Int        @id @default(autoincrement())
+  tournament_id Int
+  round         Int
+  match_index   Int
+  player1_id    Int?
+  player2_id    Int?
+  winner_id     Int?
+  status        String     @default("pending") // 'pending', 'completed', 'bye'
+  created_at    DateTime   @default(now())
+  tournament    Tournament @relation(fields: [tournament_id], references: [id], onDelete: Cascade)
+  player1       User?      @relation("Player1", fields: [player1_id], references: [id], onDelete: SetNull)
+  player2       User?      @relation("Player2", fields: [player2_id], references: [id], onDelete: SetNull)
+  winner        User?      @relation("Winner", fields: [winner_id], references: [id], onDelete: SetNull)
+
+  @@map("matches")
+}
+
+model Bracket {
+  id            Int        @id @default(autoincrement())
+  tournament_id Int
+  generated_at  DateTime   @default(now())
+  tournament    Tournament @relation(fields: [tournament_id], references: [id], onDelete: Cascade)
+
+  @@map("brackets")
+}
